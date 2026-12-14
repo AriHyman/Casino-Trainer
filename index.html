@@ -276,6 +276,77 @@
         <div id="crMsg" class="feedback info">Come-out roll. Put a bet on the Pass Line (or Don't Pass) and roll.</div>
       </div>
 
+      <!-- Coach -->
+      <div class="panel coach" id="coachPanel">
+        <div id="coachPick">
+          <h2>Your craps coach</h2>
+          <p>Pick a strategy and the coach tells you exactly what to bet before every roll, what to say to the dealer, and what you're rooting for. Not sure which? Answer three questions.</p>
+          <button class="btn gold" id="coachHelp" style="width:100%">Help me choose a strategy</button>
+          <div class="strat-cards" id="stratCards"></div>
+        </div>
+
+        <div id="coachWizard" class="hidden">
+          <h2>Find your strategy</h2>
+          <h3>1. How much are you bringing to the craps table?</h3>
+          <div class="choice" data-q="buyin">
+            <button data-v="100">$100</button><button data-v="200">$200</button><button data-v="300" class="sel">$300</button><button data-v="500">$500</button><button data-v="1000">$1,000</button><button data-v="2000">$2,000+</button>
+          </div>
+          <h3>2. What's the table minimum?</h3>
+          <p class="muted">It's on a small sign on the rail. Off-Strip and weekday tables are often $5–$10, and Strip tables on weekend nights are often $15–$25.</p>
+          <div class="choice" data-q="min">
+            <button data-v="5">$5</button><button data-v="10" class="sel">$10</button><button data-v="15">$15</button><button data-v="25">$25</button>
+          </div>
+          <h3>3. What do you want most?</h3>
+          <div class="choice stack" data-q="goal">
+            <button data-v="pass" class="sel"><b>Make my money last</b><span>Simple, fewest decisions, lowest cost</span></button>
+            <button data-v="come2"><b>Lots of action</b><span>Several numbers working on every roll, still smart bets</span></button>
+            <button data-v="place68"><b>Play like the regulars</b><span>Frequent small wins on the 6 and 8</span></button>
+            <button data-v="dont"><b>Best odds, even against the table</b><span>Bet that the shooter loses</span></button>
+          </div>
+          <div class="row" style="margin-top:12px">
+            <button class="btn gold" id="wizGo">Get my plan</button>
+            <button class="btn ghost" id="wizCancel">Cancel</button>
+          </div>
+        </div>
+
+        <div id="coachActive" class="hidden">
+          <div class="row spread">
+            <div>
+              <h2 id="cName" style="margin:0"></h2>
+              <span class="muted" id="cEdgeLine"></span>
+            </div>
+            <button class="btn small ghost" id="coachChange">Change</button>
+          </div>
+          <div id="cPlan" class="feedback info hidden"></div>
+          <div class="row" style="margin-top:8px">
+            <label class="muted">Bet unit
+              <select id="cUnit" class="btn small ghost">
+                <option value="5">$5</option><option value="10">$10</option><option value="15">$15</option><option value="25">$25</option>
+              </select>
+            </label>
+            <label class="muted">Odds
+              <select id="cOdds" class="btn small ghost">
+                <option value="1">1×</option><option value="2">2×</option><option value="3">3×</option><option value="max">Max (3-4-5×)</option>
+              </select>
+            </label>
+          </div>
+          <div class="stats" style="margin-top:8px">
+            <div class="stat"><div class="v" id="cNet">$0</div><div class="l">Session</div></div>
+            <div class="stat"><div class="v" id="cStop">–</div><div class="l">Stop-loss</div></div>
+            <div class="stat"><div class="v" id="cGoal">–</div><div class="l">Win goal</div></div>
+          </div>
+          <div id="cLast" class="feedback hidden"></div>
+          <div id="cStatus" class="feedback info"></div>
+          <ol class="moves" id="cMoves"></ol>
+          <div class="row">
+            <button class="btn gold" id="cApply">Make these bets</button>
+            <button class="btn" id="cRoll">Roll</button>
+            <button class="btn ghost" id="cAuto">Watch 10 rolls</button>
+          </div>
+          <div id="cWarn" class="feedback bad hidden"></div>
+        </div>
+      </div>
+
       <div class="panel">
         <div class="row spread">
           <div class="chips" id="chips">
@@ -358,6 +429,16 @@
         <table class="plain" id="edgeTable"></table>
       </div>
       <div class="panel">
+        <h2>At the real table</h2>
+        <p><b>Buying in:</b> wait until the dice are in the middle of the table, then put your cash on the felt (not in a dealer's hand) and say "change, please." You'll get chips back.</p>
+        <p><b>Bets you place yourself:</b> Pass Line, Don't Pass, Come, Field, and the odds behind your Pass Line bet.</p>
+        <p><b>Bets the dealer places:</b> Place bets and odds on your Come bets. Set the chips in the Come area and say what you want ("place the 6 and 8," "odds on my 9").</p>
+        <p><b>Timing:</b> make bets before the stickperson pushes the dice to the shooter. When the dice are out, keep your hands out of the table.</p>
+        <p><b>If you shoot:</b> pick two dice and throw them with one hand so they hit the back wall.</p>
+        <p><b>Etiquette:</b> don't say "seven" at the table. Tipping is done by placing a bet "for the dealers," often $1 on your Pass Line or odds.</p>
+        <p><b>Taking a bet down:</b> ask the dealer ("take my place bets down"). The Pass Line can't come down once a point is set, but odds and Place bets can.</p>
+      </div>
+      <div class="panel">
         <h2>Lowest-edge game plan</h2>
         <p>1. Bet the Pass Line (or Don't Pass) at the table minimum.<br>
            2. When a point is set, take as much odds as you're comfortable with. Odds have <b>zero</b> house edge, so they lower your average edge. With 3-4-5x odds it falls to about 0.37%.<br>
@@ -371,6 +452,7 @@
 <div class="toast" id="toast"></div>
 <script src="js/blackjack-logic.js"></script>
 <script src="js/craps-logic.js"></script>
+<script src="js/craps-coach.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

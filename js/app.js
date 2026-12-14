@@ -809,6 +809,7 @@
     if (b.place6 % 6 || b.place8 % 6) tips.push('Bet Place 6/8 in multiples of $6 so the 7:6 payout comes out even (casinos round down).');
     if (!onTable().total) tips.push(cr.point === null ? 'Start with the Pass Line (1.41%) or Don\'t Pass (1.36%).' : 'A point is on. Wait for the next come-out to make a Pass bet, or make a Come bet now.');
     const el = $('crCoach');
+    el.classList.toggle('hidden', !!coach);
     el.innerHTML = tips.length ? '💡 ' + tips[0] : '👍 Nice. Low-edge bets only.';
   }
 
@@ -850,11 +851,13 @@
     $('crEdge').textContent = t.edge === null ? '–' : t.edge.toFixed(2) + '%';
     $('crRolls').textContent = crRolls;
     coachCraps();
+    renderCoach();
     store.set('crState', cr);
     store.set('crRolls', crRolls);
   }
 
   let rolling = false;
+  let lastRoll = null;
   function roll() {
     if (rolling) return;
     rolling = true;
@@ -873,6 +876,7 @@
       entry.innerHTML = '🎲 <b>' + dice[0] + ' + ' + dice[1] + ' = ' + res.total + '</b> · ' + res.msg +
         (res.events.length ? '<br>' + res.events.map((e) => '<span class="' + (e.result === 'win' ? 'win' : e.result === 'lose' ? 'lose' : 'push') + '">' + e.text + '</span>').join(' · ') : '');
       log.prepend(entry);
+      lastRoll = { html: '🎲 <b>Last roll: ' + res.total + '</b> (' + dice[0] + '+' + dice[1] + '). ' + (res.events.length ? res.events.map((e) => e.text).join(' · ') + '. <b>Net ' + (res.net >= 0 ? '+' : '') + fmt(res.net) + '</b>' : res.msg), kind: res.net > 0 ? 'good' : res.net < 0 ? 'bad' : 'info' };
       while (log.children.length > 40) log.lastChild.remove();
       rolling = false;
       renderCraps();
@@ -903,11 +907,174 @@
   $('crReset').addEventListener('click', () => {
     cr = C.newState(1000);
     crRolls = 0;
+    if (coach) { coach.start = 1000; store.set('coach', coach); }
+    lastRoll = null;
     $('crLog').innerHTML = '';
     $('crMsg').className = 'feedback info';
     $('crMsg').textContent = 'Come-out roll. Put a bet on the Pass Line (or Don\'t Pass) and roll.';
     renderCraps();
   });
+
+  // ---------------- Craps: coach ----------------
+  const K = COACH;
+  let coach = store.get('coach', null); // { strat, unit, odds, start, stop, goal, plan }
+  const wiz = { buyin: 300, min: 10, goal: 'pass' };
+  const oddsLabel = (m) => (m === 'max' ? '3-4-5×' : m + '×');
+  const parseOdds = (v) => (v === 'max' ? 'max' : Number(v));
+
+  function renderStratCards() {
+    $('stratCards').innerHTML = Object.entries(K.STRATEGIES).map(([k, s]) =>
+      '<button class="strat" data-s="' + k + '"><span class="tag">' + s.tag + '</span><b>' + s.name + '</b>' +
+      '<span class="muted">' + s.blurb + '</span>' +
+      '<span class="muted">House edge with max odds: <b>' + s.edge.max + '%</b>' + (s.edgeNote ? ' (' + s.edgeNote + ')' : '') + ' · Action: ' + s.action + '</span></button>').join('');
+  }
+
+  function showCoach(mode) {
+    $('coachPick').classList.toggle('hidden', mode !== 'pick');
+    $('coachWizard').classList.toggle('hidden', mode !== 'wizard');
+    $('coachActive').classList.toggle('hidden', mode !== 'active');
+  }
+
+  function startCoach(c) {
+    coach = c;
+    store.set('coach', coach);
+    showCoach('active');
+    renderCraps();
+    $('coachPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function sessionNet() {
+    return Math.round((cr.bankroll + onTable().total - coach.start) * 100) / 100;
+  }
+
+  function renderCoach() {
+    if (!coach) return;
+    const s = K.STRATEGIES[coach.strat];
+    $('cName').textContent = s.name;
+    $('cEdgeLine').textContent = 'House edge ≈ ' + s.edge[coach.odds] + '% with ' + oddsLabel(coach.odds) + ' odds' + (s.edgeNote ? ' (' + s.edgeNote + ')' : '');
+    $('cUnit').value = String(coach.unit);
+    $('cOdds').value = String(coach.odds);
+    $('cPlan').classList.toggle('hidden', !coach.plan);
+    $('cPlan').innerHTML = coach.plan || '';
+    const net = sessionNet();
+    const nEl = $('cNet');
+    nEl.textContent = (net > 0 ? '+' : '') + fmt(net);
+    nEl.className = 'v ' + (net > 0 ? 'pos' : net < 0 ? 'neg' : '');
+    $('cStop').textContent = '−$' + coach.stop;
+    $('cGoal').textContent = '+$' + coach.goal;
+
+    const lr = $('cLast');
+    lr.classList.toggle('hidden', !lastRoll);
+    if (lastRoll) { lr.className = 'feedback ' + lastRoll.kind; lr.innerHTML = lastRoll.html; }
+    const st = $('cStatus');
+    const list = $('cMoves');
+    const apply = $('cApply');
+    if (net <= -coach.stop) {
+      st.className = 'feedback bad';
+      st.innerHTML = '<b>Stop-loss reached (' + fmt(net) + ').</b> This is the moment to walk away. Take down what you can and cash out. Craps has no memory, so the next shooter doesn\'t "owe" you anything.';
+      list.className = 'moves none';
+      list.innerHTML = '<li>No more bets this session. Tap Reset bankroll below to practice again.</li>';
+      apply.disabled = true;
+      $('cAuto').disabled = true;
+    } else {
+      const p = K.plan(cr, coach.strat, coach);
+      st.className = 'feedback info';
+      st.innerHTML = (net >= coach.goal ? '🎯 <b>Win goal reached (+' + fmt(net) + ').</b> Smart move: pocket your buy-in plus half the profit, and only keep playing with the rest.<br>' : '') +
+        '<b>' + p.status + '</b> ' + p.rooting;
+      if (p.moves.length) {
+        list.className = 'moves';
+        list.innerHTML = p.moves.map((m) => '<li><b>' + m.text + '</b><span class="how">' + m.how + '</span></li>').join('');
+      } else {
+        list.className = 'moves none';
+        list.innerHTML = '<li>✓ Your bets are set. Nothing to add, so roll the dice.</li>';
+      }
+      const need = p.moves.reduce((a, m) => a + m.add, 0);
+      apply.disabled = !p.moves.length;
+      apply.textContent = p.moves.length ? 'Make these bets (' + fmt(need) + ')' : 'Bets are set';
+      $('cAuto').disabled = false;
+    }
+    const off = K.offPlan(cr, coach.strat);
+    const w = $('cWarn');
+    w.classList.toggle('hidden', !off.length);
+    w.innerHTML = off.length
+      ? '<b>Not in your plan:</b> ' + off.map((o) => o.label + ' ' + fmt(o.amount) + (C.BET_EDGE[o.key] !== undefined ? ' (' + C.BET_EDGE[o.key] + '% edge)' : '')).join(', ') +
+        '. Turn on Remove and tap a bet to take it down. Contract bets (Pass Line or Come on a number) have to play out.'
+      : '';
+  }
+
+  function applyCoachMoves() {
+    if (!coach) return false;
+    const p = K.plan(cr, coach.strat, coach);
+    const need = p.moves.reduce((a, m) => a + m.add, 0);
+    if (need > cr.bankroll) { toast('Not enough bankroll for the coach\'s bets.'); return false; }
+    for (const mv of p.moves) {
+      if (mv.key === 'comeOdds') cr.comePoints[mv.n].odds += mv.add;
+      else cr.bets[mv.key] += mv.add;
+      cr.bankroll -= mv.add;
+    }
+    renderCraps();
+    return true;
+  }
+
+  let autoLeft = 0;
+  function autoStep() {
+    if (autoLeft <= 0 || !coach || sessionNet() <= -coach.stop) { autoLeft = 0; $('cAuto').textContent = 'Watch 10 rolls'; renderCraps(); return; }
+    autoLeft--;
+    $('cAuto').textContent = 'Stop (' + autoLeft + ' left)';
+    applyCoachMoves();
+    roll();
+    setTimeout(autoStep, 1100);
+  }
+
+  $('coachHelp').addEventListener('click', () => showCoach('wizard'));
+  $('wizCancel').addEventListener('click', () => showCoach(coach ? 'active' : 'pick'));
+  $('coachWizard').addEventListener('click', (e) => {
+    const b = e.target.closest('.choice button');
+    if (!b) return;
+    const group = b.parentElement;
+    group.querySelectorAll('button').forEach((x) => x.classList.toggle('sel', x === b));
+    const q = group.dataset.q;
+    wiz[q] = q === 'goal' ? b.dataset.v : Number(b.dataset.v);
+  });
+  $('wizGo').addEventListener('click', () => {
+    const s = K.STRATEGIES[wiz.goal];
+    const odds = K.recommendOdds(wiz.goal, wiz.min, wiz.buyin);
+    const exp = Math.round(K.exposure(wiz.goal, wiz.min, odds));
+    const thin = wiz.buyin < 10 * K.exposure(wiz.goal, wiz.min, 1);
+    const half = Math.round(wiz.buyin / 2);
+    let txt = '<b>Your plan:</b> ' + s.name + ' at a ' + fmt(wiz.min) + ' table with ' + oddsLabel(odds) + ' odds. ' +
+      'A typical shooter puts about ' + fmt(exp) + ' of yours at risk. Leave if you\'re down ' + fmt(half) + ', and once you\'re up ' + fmt(half) + ', lock most of it away.';
+    if (thin) {
+      txt += '<br><b>Heads up:</b> ' + fmt(wiz.buyin) + ' is thin for this table and strategy, since a cold table can take it in a handful of shooters.' +
+        (wiz.goal === 'come2' || wiz.goal === 'place68' ? ' Plain Pass Line + Odds would stretch it further.' : ' Look for a lower-minimum table if you can.');
+    }
+    txt += '<br><span class="muted">Your practice bankroll is now ' + fmt(wiz.buyin) + ', so you can rehearse the exact plan here.</span>';
+    cr = C.newState(wiz.buyin);
+    crRolls = 0;
+    lastRoll = null;
+    $('crLog').innerHTML = '';
+    startCoach({ strat: wiz.goal, unit: wiz.min, odds, start: wiz.buyin, stop: half, goal: half, plan: txt });
+  });
+  $('stratCards').addEventListener('click', (e) => {
+    const b = e.target.closest('.strat');
+    if (!b) return;
+    const strat = b.dataset.s;
+    const unit = 10;
+    const start = Math.round(cr.bankroll + onTable().total);
+    startCoach({ strat, unit, odds: K.recommendOdds(strat, unit, start), start, stop: Math.round(start / 2), goal: Math.round(start / 2), plan: '' });
+  });
+  $('coachChange').addEventListener('click', () => { coach = null; store.set('coach', null); autoLeft = 0; showCoach('pick'); renderCraps(); });
+  $('cUnit').addEventListener('change', (e) => { coach.unit = Number(e.target.value); store.set('coach', coach); renderCraps(); });
+  $('cOdds').addEventListener('change', (e) => { coach.odds = parseOdds(e.target.value); store.set('coach', coach); renderCraps(); });
+  $('cApply').addEventListener('click', applyCoachMoves);
+  $('cRoll').addEventListener('click', roll);
+  $('cAuto').addEventListener('click', () => {
+    if (autoLeft > 0) { autoLeft = 0; return; }
+    autoLeft = 10;
+    autoStep();
+  });
+  renderStratCards();
+  showCoach(coach ? 'active' : 'pick');
 
   // ---------------- Craps: quiz ----------------
   const quiz = { cur: null, stats: store.get('quizStats', { n: 0, ok: 0, streak: 0 }) };

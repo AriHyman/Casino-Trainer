@@ -97,12 +97,12 @@
     const comeOut = state.point === null;
 
     function win(name, stake, profit, keepUp) {
-      ev.push({ bet: name, result: 'win', amount: profit, text: name + ' wins $' + profit });
+      ev.push({ bet: name, result: 'win', amount: profit, stake: stake, text: name + ' wins $' + profit });
       net += profit;
       returned += profit + (keepUp ? 0 : stake);
     }
     function lose(name, stake) {
-      ev.push({ bet: name, result: 'lose', amount: -stake, text: name + ' loses $' + stake });
+      ev.push({ bet: name, result: 'lose', amount: -stake, stake: stake, text: name + ' loses $' + stake });
       net -= stake;
     }
     function push(name, stake, why) {

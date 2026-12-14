@@ -265,3 +265,49 @@ if (process.argv.includes('--sim')) {
   }
   console.log('Craps pass line return: ' + (100 * net / M).toFixed(2) + '% over ' + M + ' decisions');
 }
+
+// ---------- Craps coach ----------
+const K = require('../js/craps-coach.js');
+t('coach odds sizing', () => {
+  assert.strictEqual(K.oddsTarget(6, 10, 'max'), 50);
+  assert.strictEqual(K.oddsTarget(5, 5, 1), 6);
+  assert.strictEqual(K.oddsTarget(9, 15, 'max'), 60);
+  assert.strictEqual(K.oddsTarget(8, 15, 1), 15);
+  assert.strictEqual(K.oddsTarget(4, 10, 2), 20);
+  assert.strictEqual(K.oddsTarget(6, 12, 1), 10);
+  assert.strictEqual(K.layTarget(4, 10, 1), 20);
+  assert.strictEqual(K.layTarget(6, 10, 1), 12);
+  assert.strictEqual(K.layTarget(5, 10, 1), 15);
+  assert.strictEqual(K.layTarget(6, 10, 'max'), 60);
+  assert.strictEqual(K.placeUnit(5), 6);
+  assert.strictEqual(K.placeUnit(10), 12);
+  assert.strictEqual(K.placeUnit(25), 30);
+});
+t('coach plans', () => {
+  const s = C.newState(1000);
+  let p = K.plan(s, 'pass', { unit: 10, odds: 2 });
+  assert.deepStrictEqual(p.moves.map((m) => [m.key, m.add]), [['pass', 10]]);
+  s.bets.pass = 10; s.point = 6;
+  p = K.plan(s, 'pass', { unit: 10, odds: 2 });
+  assert.deepStrictEqual(p.moves.map((m) => [m.key, m.add]), [['passOdds', 20]]);
+  p = K.plan(s, 'place68', { unit: 10, odds: 2 });
+  assert.deepStrictEqual(p.moves.map((m) => [m.key, m.add]), [['passOdds', 20], ['place8', 12]]);
+  p = K.plan(s, 'come2', { unit: 10, odds: 1 });
+  assert.deepStrictEqual(p.moves.map((m) => [m.key, m.add]), [['passOdds', 10], ['come', 10]]);
+  s.comePoints[9] = { bet: 10, odds: 0 };
+  p = K.plan(s, 'come2', { unit: 10, odds: 1 });
+  assert.deepStrictEqual(p.moves.map((m) => [m.key, m.n, m.add]), [['passOdds', undefined, 10], ['comeOdds', 9, 10], ['come', undefined, 10]]);
+  s.bets.field = 5;
+  assert.deepStrictEqual(K.offPlan(s, 'pass').map((o) => o.key), ['field', 'come9']);
+  const d = C.newState(1000);
+  assert.deepStrictEqual(K.plan(d, 'dont', { unit: 10, odds: 1 }).moves.map((m) => m.key), ['dontPass']);
+  d.bets.dontPass = 10; d.point = 4;
+  assert.deepStrictEqual(K.plan(d, 'dont', { unit: 10, odds: 1 }).moves.map((m) => [m.key, m.add]), [['dontOdds', 20]]);
+});
+t('coach bankroll sizing', () => {
+  assert.strictEqual(K.recommendOdds('pass', 10, 1000), 'max');
+  assert.strictEqual(K.recommendOdds('pass', 10, 300), 2);
+  assert.strictEqual(K.recommendOdds('come2', 10, 300), 1);
+  assert.strictEqual(K.recommendOdds('come2', 10, 1000), 2);
+});
+console.log(passed + ' test groups passed in total');
