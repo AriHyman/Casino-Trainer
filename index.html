@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d4d32">
+<title>Casino Trainer: Blackjack and Craps</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1>Casino <span>Trainer</span></h1>
+    <nav class="tabs" id="gameTabs">
+      <button data-game="bj" class="active">Blackjack</button>
+      <button data-game="craps">Craps</button>
+    </nav>
+  </header>
+
+  <!-- ================= BLACKJACK ================= -->
+  <section id="bj">
+    <nav class="subtabs" id="bjTabs">
+      <button data-view="bj-play" class="active">Play</button>
+      <button data-view="bj-drill">Strategy drill</button>
+      <button data-view="bj-count">Count drill</button>
+      <button data-view="bj-learn">Chart &amp; tips</button>
+    </nav>
+
+    <!-- Rules (shared by all blackjack views) -->
+    <details class="panel" id="bjRules">
+      <summary>Table rules &amp; trainer settings</summary>
+      <div class="toggles">
+        <label class="toggle"><input type="checkbox" id="ruleH17"> Dealer hits soft 17</label>
+        <label class="toggle"><input type="checkbox" id="ruleSurr" checked> Late surrender allowed</label>
+        <label class="toggle"><input type="checkbox" id="rule65"> Blackjack pays 6:5 (bad!)</label>
+        <label class="toggle"><input type="checkbox" id="optDev"> Use count deviations</label>
+        <label class="toggle"><input type="checkbox" id="optShowCount" checked> Show the count</label>
+        <label class="toggle"><input type="checkbox" id="optCoach" checked> Coach my decisions</label>
+      </div>
+      <p class="muted">6-deck shoe, 75% dealt before reshuffle, double after split allowed. Check the felt at the table: it will say "Dealer hits soft 17" or "stands on all 17s", and whether blackjack pays 3 to 2 or 6 to 5.</p>
+    </details>
+
+    <!-- Play -->
+    <div id="bj-play" class="view">
+      <div class="panel count-panel" id="countPanel">
+        <div class="stats">
+          <div class="stat"><div class="v" id="cRC">0</div><div class="l">Running</div></div>
+          <div class="stat"><div class="v" id="cDecks">6.0</div><div class="l">Decks left</div></div>
+          <div class="stat"><div class="v" id="cTC">0.0</div><div class="l">True count</div></div>
+          <div class="stat"><div class="v" id="cEdge">-0.5%</div><div class="l">Your edge</div></div>
+          <div class="stat"><div class="v" id="cBet">1u</div><div class="l">Bet</div></div>
+        </div>
+      </div>
+      <div class="panel hidden" id="countHidden">
+        <div class="row spread">
+          <span class="muted">Count hidden. Keep it in your head.</span>
+          <button class="btn small ghost" id="peekCount">Check my count</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="seat">
+          <div class="label">Dealer <span class="total" id="dealerTotal"></span></div>
+          <div class="hand" id="dealerHand"></div>
+        </div>
+        <div class="seat">
+          <div class="label">You</div>
+          <div id="playerHands"></div>
+        </div>
+
+        <div id="bjMsg" class="feedback info">Set your bet and tap Deal.</div>
+        <div id="bjCoach" class="feedback hidden"></div>
+
+        <div class="actions hidden" id="insuranceBtns">
+          <button class="btn gold" data-ins="yes">Take insurance</button>
+          <button class="btn ghost" data-ins="no">No insurance</button>
+        </div>
+
+        <div class="actions hidden" id="actionBtns">
+          <button class="btn h" data-act="H">Hit</button>
+          <button class="btn s" data-act="S">Stand</button>
+          <button class="btn d" data-act="D">Double</button>
+          <button class="btn p" data-act="P">Split</button>
+          <button class="btn r" data-act="R">Surrender</button>
+        </div>
+
+        <div id="betControls">
+          <div class="row spread" style="margin-top:10px">
+            <div class="stepper">
+              <button class="btn small ghost" id="betDown">−</button>
+              <div class="val" id="betVal">$10</div>
+              <button class="btn small ghost" id="betUp">+</button>
+            </div>
+            <button class="btn small ghost" id="betSuggest">Use count bet</button>
+            <button class="btn gold" id="dealBtn">Deal</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="stats">
+          <div class="stat"><div class="v" id="bjBank">$1,000</div><div class="l">Bankroll</div></div>
+          <div class="stat"><div class="v" id="bjAcc">–</div><div class="l">Correct plays</div></div>
+          <div class="stat"><div class="v" id="bjHands">0</div><div class="l">Hands</div></div>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button class="btn small ghost" id="bjReset">Reset bankroll &amp; shoe</button>
+          <span class="muted">Base unit:</span>
+          <select id="unitSel" class="btn small ghost">
+            <option value="5">$5</option><option value="10" selected>$10</option><option value="25">$25</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Strategy drill -->
+    <div id="bj-drill" class="view hidden">
+      <div class="panel">
+        <div class="row spread">
+          <div class="row">
+            <span class="muted">Practice:</span>
+            <select id="drillFocus" class="btn small ghost">
+              <option value="all">All hands</option>
+              <option value="hard">Hard totals</option>
+              <option value="soft">Soft hands</option>
+              <option value="pair">Pairs</option>
+              <option value="tough">Tough spots</option>
+              <option value="dev">Count deviations</option>
+            </select>
+          </div>
+          <span class="muted" id="drillTC"></span>
+        </div>
+        <div class="seat">
+          <div class="label">Dealer shows</div>
+          <div class="hand" id="drillDealer"></div>
+        </div>
+        <div class="seat">
+          <div class="label">Your hand <span class="total" id="drillTotal"></span></div>
+          <div class="hand" id="drillPlayer"></div>
+        </div>
+        <div class="actions" id="drillBtns">
+          <button class="btn h" data-act="H">Hit</button>
+          <button class="btn s" data-act="S">Stand</button>
+          <button class="btn d" data-act="D">Double</button>
+          <button class="btn p" data-act="P">Split</button>
+          <button class="btn r" data-act="R">Surrender</button>
+        </div>
+        <div id="drillFeedback" class="feedback info">What's the right play?</div>
+        <div class="row" style="margin-top:8px"><button class="btn gold hidden" id="drillNext">Next hand</button></div>
+      </div>
+      <div class="panel">
+        <div class="stats">
+          <div class="stat"><div class="v" id="dStreak">0</div><div class="l">Streak</div></div>
+          <div class="stat"><div class="v" id="dBest">0</div><div class="l">Best streak</div></div>
+          <div class="stat"><div class="v" id="dAcc">–</div><div class="l">Accuracy</div></div>
+        </div>
+        <h3>Hands you miss most</h3>
+        <div id="dMisses" class="muted">None yet.</div>
+      </div>
+    </div>
+
+    <!-- Count drill -->
+    <div id="bj-count" class="view hidden">
+      <div class="panel">
+        <h2>Running count drill</h2>
+        <p class="muted">Hi-Lo: 2–6 are +1, 7–9 are 0, 10s, face cards and Aces are −1. Watch the cards, keep a running total, then enter it.</p>
+        <div class="row">
+          <label class="muted">Cards
+            <select id="cdN" class="btn small ghost">
+              <option value="10">10</option><option value="20" selected>20</option><option value="30">30</option><option value="52">Full deck</option>
+            </select>
+          </label>
+          <label class="muted">Speed
+            <select id="cdSpeed" class="btn small ghost">
+              <option value="1400">Slow</option><option value="900" selected>Medium</option><option value="600">Fast</option><option value="380">Casino</option>
+            </select>
+          </label>
+          <label class="muted">Per flash
+            <select id="cdGroup" class="btn small ghost">
+              <option value="1" selected>1 card</option><option value="2">2 cards</option><option value="3">3 cards</option>
+            </select>
+          </label>
+        </div>
+        <div class="flash" id="cdFlash"><span class="muted">Tap Start.</span></div>
+        <div class="row spread hidden" id="cdAnswer">
+          <div class="stepper">
+            <button class="btn small ghost" id="cdMinus">−</button>
+            <div class="val" id="cdVal">0</div>
+            <button class="btn small ghost" id="cdPlus">+</button>
+          </div>
+          <button class="btn gold" id="cdCheck">Check</button>
+        </div>
+        <div id="cdFeedback" class="feedback info hidden"></div>
+        <div class="row" style="margin-top:8px"><button class="btn gold" id="cdStart">Start</button></div>
+      </div>
+
+      <div class="panel">
+        <h2>True count drill</h2>
+        <p class="muted">True count = running count ÷ decks left. Bet and deviation decisions use the true count.</p>
+        <p id="tcQ" style="font-size:1.05rem"></p>
+        <div class="quiz-opts" id="tcOpts"></div>
+        <div id="tcFeedback" class="feedback info hidden"></div>
+        <div class="row" style="margin-top:8px"><button class="btn gold hidden" id="tcNext">Next</button></div>
+      </div>
+    </div>
+
+    <!-- Learn -->
+    <div id="bj-learn" class="view hidden">
+      <div class="panel">
+        <h2>Basic strategy chart</h2>
+        <p class="muted" id="chartRules"></p>
+        <div class="legend">
+          <span class="c-H">H Hit</span><span class="c-S">S Stand</span><span class="c-D">D Double, else hit</span>
+          <span class="c-Ds">Ds Double, else stand</span><span class="c-P">P Split</span><span class="c-R">R Surrender, else hit</span>
+        </div>
+        <h3>Hard totals</h3>
+        <div class="chart-wrap"><table class="chart" id="chartHard"></table></div>
+        <h3>Soft totals (hands with an Ace counted as 11)</h3>
+        <div class="chart-wrap"><table class="chart" id="chartSoft"></table></div>
+        <h3>Pairs</h3>
+        <div class="chart-wrap"><table class="chart" id="chartPair"></table></div>
+      </div>
+
+      <div class="panel">
+        <h2>How card counting works (Hi-Lo)</h2>
+        <p>Low cards (2–6) help the dealer and high cards (10s, Aces) help you: more blackjacks, better doubles, and the dealer busts more. When the true count is high, the shoe is rich in high cards and you bet more.</p>
+        <table class="plain">
+          <tr><th>Cards</th><th class="num">Tag</th></tr>
+          <tr><td>2, 3, 4, 5, 6</td><td class="num win">+1</td></tr>
+          <tr><td>7, 8, 9</td><td class="num">0</td></tr>
+          <tr><td>10, J, Q, K, A</td><td class="num lose">−1</td></tr>
+        </table>
+        <h3>Steps at the table</h3>
+        <p>1. Start the running count at 0 after each shuffle and add each card's tag as it appears.<br>
+           2. Estimate the decks left in the shoe (look at the discard tray).<br>
+           3. True count = running count ÷ decks left.<br>
+           4. Each +1 of true count is worth about +0.5% to you. With good rules you start near −0.5%, so you only have the edge around +1 to +2 and above.<br>
+           5. Bet ramp used here: TC ≤ 1 → 1 unit, 2 → 2, 3 → 4, 4 → 6, 5+ → 8.</p>
+        <h3>Index plays (Illustrious 18 + Fab 4)</h3>
+        <table class="plain" id="devTable"></table>
+      </div>
+
+      <div class="panel">
+        <h2>Odds &amp; money tips</h2>
+        <table class="plain">
+          <tr><th>Situation</th><th class="num">House edge</th></tr>
+          <tr><td>Perfect basic strategy (6 decks, 3:2, S17, DAS, surrender)</td><td class="num">≈ 0.5%</td></tr>
+          <tr><td>Dealer hits soft 17</td><td class="num">+0.2%</td></tr>
+          <tr><td>Blackjack pays 6:5 instead of 3:2</td><td class="num lose">+1.4%</td></tr>
+          <tr><td>No surrender</td><td class="num">+0.08%</td></tr>
+          <tr><td>Playing by "gut feel"</td><td class="num lose">2–4%</td></tr>
+          <tr><td>Taking insurance / "even money" without counting</td><td class="num lose">≈ 7% on that bet</td></tr>
+        </table>
+        <p class="muted" style="margin-top:8px">Basic strategy cuts the house edge to about half a percent, but it doesn't remove it. Counting can give a small edge, often only 0.5–1.5%, and it takes a big bankroll and many hours. Casinos can also ask counters to stop playing blackjack. Decide your loss limit before you sit down, and walk away when you reach it.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= CRAPS ================= -->
+  <section id="craps" class="hidden">
+    <nav class="subtabs" id="crapsTabs">
+      <button data-view="cr-play" class="active">Play</button>
+      <button data-view="cr-quiz">Payout quiz</button>
+      <button data-view="cr-learn">Odds &amp; strategy</button>
+    </nav>
+
+    <div id="cr-play" class="view">
+      <div class="panel">
+        <div class="row spread">
+          <div id="puck" class="puck off">OFF</div>
+          <div class="dice" id="dice"></div>
+          <button class="btn gold" id="rollBtn">Roll</button>
+        </div>
+        <div id="crMsg" class="feedback info">Come-out roll. Put a bet on the Pass Line (or Don't Pass) and roll.</div>
+      </div>
+
+      <div class="panel">
+        <div class="row spread">
+          <div class="chips" id="chips">
+            <button class="chip" data-v="1">$1</button>
+            <button class="chip" data-v="5">$5</button>
+            <button class="chip sel" data-v="10">$10</button>
+            <button class="chip" data-v="25">$25</button>
+            <button class="chip" data-v="50">$50</button>
+          </div>
+          <label class="toggle"><input type="checkbox" id="removeMode"> Remove</label>
+        </div>
+        <p class="muted" style="margin:8px 0 4px">Tap a bet to add the selected chip. Badges show the house edge.</p>
+        <div class="bet-grid" id="lineBets"></div>
+        <h3>Come points</h3>
+        <div id="comePts" class="muted">No come bets on numbers.</div>
+        <h3>Place bets <span class="muted">(off on the come-out)</span></h3>
+        <div class="bet-grid" id="placeBets"></div>
+        <h3>One-roll &amp; hardways <span class="muted">(house favorites)</span></h3>
+        <div class="bet-grid" id="propBets"></div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn small ghost" id="clearBets">Take down removable bets</button>
+          <button class="btn small ghost" id="crReset">Reset bankroll</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="stats">
+          <div class="stat"><div class="v" id="crBank">$1,000</div><div class="l">Bankroll</div></div>
+          <div class="stat"><div class="v" id="crAction">$0</div><div class="l">On table</div></div>
+          <div class="stat"><div class="v" id="crEdge">–</div><div class="l">Your avg edge</div></div>
+          <div class="stat"><div class="v" id="crRolls">0</div><div class="l">Rolls</div></div>
+        </div>
+        <div id="crCoach" class="feedback info" style="margin-top:8px"></div>
+        <h3>Roll history</h3>
+        <div class="log" id="crLog"></div>
+      </div>
+    </div>
+
+    <div id="cr-quiz" class="view hidden">
+      <div class="panel">
+        <h2>Craps payout &amp; odds quiz</h2>
+        <p class="muted">Dealers pay fast, so know what you're owed. These come up at every table.</p>
+        <p id="qQ" style="font-size:1.05rem"></p>
+        <div class="quiz-opts" id="qOpts"></div>
+        <div id="qFeedback" class="feedback info hidden"></div>
+        <div class="row" style="margin-top:8px"><button class="btn gold hidden" id="qNext">Next question</button></div>
+      </div>
+      <div class="panel">
+        <div class="stats">
+          <div class="stat"><div class="v" id="qStreak">0</div><div class="l">Streak</div></div>
+          <div class="stat"><div class="v" id="qAcc">–</div><div class="l">Accuracy</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="cr-learn" class="view hidden">
+      <div class="panel">
+        <h2>How a round works</h2>
+        <p><b>Come-out roll:</b> 7 or 11 wins for Pass, while 2, 3 or 12 ("craps") loses. Any other number (4, 5, 6, 8, 9, 10) becomes the <b>point</b>.</p>
+        <p><b>Point is on:</b> the shooter keeps rolling. Pass wins if the point repeats before a 7. If a 7 comes first ("seven out"), Pass loses and the dice pass to the next shooter.</p>
+        <p><b>Don't Pass</b> is the opposite: it wins on 2 or 3, pushes on 12, and wins if 7 comes before the point.</p>
+      </div>
+      <div class="panel">
+        <h2>Ways to roll each number (of 36)</h2>
+        <div class="bars" id="waysBars"></div>
+        <p class="muted">7 is the most common roll (6 ways, 1 in 6). That's why most bets lose on a 7 and why 6 and 8 are the best numbers to place.</p>
+      </div>
+      <div class="panel">
+        <h2>Payouts</h2>
+        <table class="plain">
+          <tr><th>Number</th><th>Pass odds</th><th>Lay odds</th><th>Place</th><th>Odds of hitting before 7</th></tr>
+          <tr><td>4 / 10</td><td>2:1</td><td>1:2</td><td>9:5</td><td>1 in 3</td></tr>
+          <tr><td>5 / 9</td><td>3:2</td><td>2:3</td><td>7:5</td><td>2 in 5</td></tr>
+          <tr><td>6 / 8</td><td>6:5</td><td>5:6</td><td>7:6</td><td>5 in 11</td></tr>
+        </table>
+        <p class="muted">3-4-5x odds (common): up to 3× your line bet on 4/10, 4× on 5/9, 5× on 6/8. With every point that pays out 6× your line bet.</p>
+      </div>
+      <div class="panel">
+        <h2>House edge by bet</h2>
+        <table class="plain" id="edgeTable"></table>
+      </div>
+      <div class="panel">
+        <h2>Lowest-edge game plan</h2>
+        <p>1. Bet the Pass Line (or Don't Pass) at the table minimum.<br>
+           2. When a point is set, take as much odds as you're comfortable with. Odds have <b>zero</b> house edge, so they lower your average edge. With 3-4-5x odds it falls to about 0.37%.<br>
+           3. If you want more action, add Come bets with odds or place the 6 and 8 (1.52%).<br>
+           4. Skip the center of the table (Any 7, Yo, Hardways, Any Craps). Those bets carry 9–17% edges.</p>
+        <p class="muted">No betting system or "hot shooter" pattern changes the math. Every roll is independent, so the house edge applies to every dollar you bet. Over time you're expected to lose about (amount bet × edge). Lower-edge bets just make your money last longer.</p>
+      </div>
+    </div>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+<script src="js/blackjack-logic.js"></script>
+<script src="js/craps-logic.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
