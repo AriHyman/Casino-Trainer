@@ -1,5 +1,7 @@
-# Casino-Trainer
-Learn craps and blackjack easily. Runs in any browser (phone or computer), no install.
+# Casino Trainer
+Learn craps and blackjack in the browser, on a phone or a computer. Nothing to install.
+
+**[Play it here](https://arihyman.github.io/Casino-Trainer/)**
 
 ## Blackjack
 - **Play**: a 6-deck shoe with a live Hi-Lo running count, true count, estimated edge and suggested bet. A coach checks every decision, including insurance.
@@ -15,7 +17,7 @@ Learn craps and blackjack easily. Runs in any browser (phone or computer), no in
 - **Odds & strategy**: dice probabilities, payout tables, house edge by bet, real-table etiquette (buying in, which bets you place yourself), and a low-edge game plan.
 
 ## Run it
-Open `index.html` in a browser. To play on your phone, turn on GitHub Pages for this repo (Settings → Pages → Deploy from branch → `main` / root).
+Use the link above, or open `index.html` in a browser.
 
 `python3 build.py` creates a single self-contained file at `dist/casino-trainer.html`.
 
